@@ -7,7 +7,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.ForwardingPlayer
 import android.content.Context
@@ -61,6 +64,11 @@ class PlaybackService : MediaSessionService() {
         handler.removeCallbacks(resumeOnReconnect)
         handler.postDelayed(resumeOnReconnect, 1_500)
       }
+      if (addedDevices.any { it.isSink && it.type in HEADPHONE_TYPES }) resetBoost()
+    }
+
+    override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+      if (removedDevices.any { it.isSink && it.type in HEADPHONE_TYPES }) resetBoost()
     }
   }
 
@@ -69,7 +77,20 @@ class PlaybackService : MediaSessionService() {
     currentService = this
     val factory = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
     httpFactory = factory
-    player = ExoPlayer.Builder(this)
+    // The volume booster (BoostProcessor) sits in the audio sink, ahead of ExoPlayer's own speed
+    // processing, which DefaultAudioSink still appends behind it.
+    val renderers = object : DefaultRenderersFactory(this) {
+      override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioTrackPlaybackParams: Boolean,
+      ): AudioSink = DefaultAudioSink.Builder(context)
+        .setAudioProcessors(arrayOf(BoostProcessor()))
+        .setEnableFloatOutput(enableFloatOutput)
+        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+        .build()
+    }
+    player = ExoPlayer.Builder(this, renderers)
       // Keep HTTP playback and also route app-private file paths through FileDataSource.
       .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, factory)))
       .build()
@@ -232,6 +253,27 @@ class PlaybackService : MediaSessionService() {
     @Volatile var httpFactory: DefaultHttpDataSource.Factory? = null
     @Volatile private var volumePercent: Int = 100
     @Volatile private var gainDb: Double? = null
+    /** The volume booster, 100–200%: past the phone's maximum, from the volume keys (MainActivity). */
+    @Volatile var boostPercent: Int = 100
+      private set
+
+    /** Whether a song is playing, which is when the volume keys drive the booster. */
+    fun isPlaying(): Boolean = currentService?.player?.isPlaying == true
+
+    /** Move the booster by [step] points and return where it ended up. */
+    fun stepBoost(step: Int): Int {
+      boostPercent = (boostPercent + step).coerceIn(100, MAX_BOOST)
+      applyGain()
+      return boostPercent
+    }
+
+    /** Back to 100% whenever headphones, a speaker or the car come or go: a boost set for the
+     * phone's speaker would be far too loud straight into someone's ears. */
+    private fun resetBoost() {
+      if (boostPercent == 100) return
+      boostPercent = 100
+      applyGain()
+    }
 
     fun setVolumePercent(volume: Int) {
       volumePercent = volume.coerceIn(0, 100)
@@ -246,8 +288,17 @@ class PlaybackService : MediaSessionService() {
     private fun applyGain() {
       val service = currentService ?: return
       val gain = gainDb?.let { Math.pow(10.0, it / 20.0) } ?: 1.0
-      service.player.volume = ((volumePercent / 100.0) * gain).coerceIn(0.0, 1.0).toFloat()
+      val level = (volumePercent / 100.0) * gain
+      // Without the booster, as before: never above full scale. With it, whatever fits under full
+      // scale stays a plain volume (a quiet track's normalisation cut just gets undone) and only
+      // the rest goes through the limiter.
+      val total = if (boostPercent > 100) level * boostPercent / 100.0 else level
+      service.player.volume = total.coerceIn(0.0, 1.0).toFloat()
+      BoostProcessor.target =
+        if (boostPercent > 100) total.coerceIn(1.0, MAX_BOOST / 100.0).toFloat() else 1f
     }
+
+    private const val MAX_BOOST = 200
 
     @Volatile private var currentService: PlaybackService? = null
   }

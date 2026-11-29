@@ -6,4 +6,5 @@
     <string name="widget_previous">Anterior</string>
     <string name="widget_toggle">Reproducir o pausar</string>
     <string name="widget_next">Siguiente</string>
+    <string name="volume_boost">Volumen %1$d%%</string>
 </resources>
