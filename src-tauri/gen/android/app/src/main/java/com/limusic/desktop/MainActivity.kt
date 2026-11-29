@@ -3,14 +3,24 @@ package com.limusic.desktop
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.Bundle
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
-import android.widget.Toast
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   private var contentWebView: WebView? = null
@@ -47,11 +57,59 @@ class MainActivity : TauriActivity() {
     return super.dispatchKeyEvent(event)
   }
 
-  private var boostToast: Toast? = null
+  // The booster's own volume indicator. The system's panel doesn't move past the maximum, and a
+  // toast is easy to miss (HyperOS hides them from apps without notification permission).
+  private var boostPanel: LinearLayout? = null
+  private lateinit var boostLabel: TextView
+  private lateinit var boostBar: ProgressBar
+  private val hideBoost = Runnable {
+    boostPanel?.animate()?.alpha(0f)?.setDuration(250)?.withEndAction { boostPanel?.visibility = View.GONE }
+  }
 
   private fun showBoost(percent: Int) {
-    boostToast?.cancel()
-    boostToast = Toast.makeText(this, getString(R.string.volume_boost, percent), Toast.LENGTH_SHORT).also { it.show() }
+    val panel = boostPanel ?: buildBoostPanel().also { boostPanel = it }
+    boostLabel.text = getString(R.string.volume_boost, percent)
+    boostBar.progress = percent - 100
+    panel.animate().cancel()
+    panel.alpha = 1f
+    panel.visibility = View.VISIBLE
+    panel.removeCallbacks(hideBoost)
+    panel.postDelayed(hideBoost, 1_500)
+  }
+
+  private fun buildBoostPanel(): LinearLayout {
+    val dp = resources.displayMetrics.density
+    boostLabel = TextView(this).apply {
+      setTextColor(Color.WHITE)
+      textSize = 15f
+      typeface = Typeface.DEFAULT_BOLD
+    }
+    boostBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+      max = 100
+      progressTintList = ColorStateList.valueOf(Color.rgb(0x8B, 0x5C, 0xF6))
+      progressBackgroundTintList = ColorStateList.valueOf(Color.argb(0x55, 0xFF, 0xFF, 0xFF))
+    }
+    val panel = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding((18 * dp).toInt(), (12 * dp).toInt(), (18 * dp).toInt(), (10 * dp).toInt())
+      background = GradientDrawable().apply {
+        cornerRadius = 20 * dp
+        setColor(Color.argb(0xEE, 0x1C, 0x1C, 0x22))
+      }
+      elevation = 8 * dp
+      visibility = View.GONE
+      addView(boostLabel)
+      addView(boostBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (8 * dp).toInt()).apply {
+        topMargin = (8 * dp).toInt()
+      })
+    }
+    val top = ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+    findViewById<FrameLayout>(android.R.id.content).addView(
+      panel,
+      FrameLayout.LayoutParams((220 * dp).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        .apply { topMargin = top + (16 * dp).toInt() },
+    )
+    return panel
   }
 
   // A link shared to the app, at launch or while it runs (singleTask: the same activity).

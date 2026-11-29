@@ -419,8 +419,8 @@ Detalle y estado de cada tarea en `TAREAS_MOVIL.md`. Resumen de lo aplicado:
 ## Volumen hasta el 200 % (29/11/2026)
 
 - [x] **Booster de volumen:** con una canción sonando y el móvil al máximo, cada pulsación de subir
-  volumen añade un 10 %, hasta el 200 %; bajar volumen quita primero el extra. Un aviso muestra el
-  porcentaje. Solo con la app abierta (Android no da las teclas a una app en segundo plano).
+  volumen añade un 10 %, hasta el 200 %; bajar volumen quita primero el extra. Un indicador propio arriba (texto y barra, 1.4.10) muestra el
+  porcentaje; el aviso del sistema de la 1.4.9 no se veía en HyperOS. Solo con la app abierta (Android no da las teclas a una app en segundo plano).
 - [x] **Sin saturar:** la ganancia pasa por un limitador con anticipación de 5 ms
   (`BoostProcessor.kt`, en el `AudioSink` de ExoPlayer) que baja el volumen antes de cada pico, con
   techo de −1 dBFS y recuperación de 150 ms. Sin booster el sonido no cambia.
