@@ -39,8 +39,11 @@ pub enum PlayerEvent {
     LikeToggled,
 }
 
+// `rename_all` only renames the variants: without `rename_all_fields` Kotlin got `position_secs`
+// and `gain_db` where it reads `positionSecs` and `gainDb`, so every seek went to 0:00 and the
+// loudness gain never reached the player.
 #[derive(Debug, Clone, Serialize)]
-#[serde(tag = "action", rename_all = "camelCase")]
+#[serde(tag = "action", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum PlayerCommand {
     Load {
         url: String,

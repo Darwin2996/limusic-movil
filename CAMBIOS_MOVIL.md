@@ -425,3 +425,11 @@ Detalle y estado de cada tarea en `TAREAS_MOVIL.md`. Resumen de lo aplicado:
   (`BoostProcessor.kt`, en el `AudioSink` de ExoPlayer) que baja el volumen antes de cada pico, con
   techo de −1 dBFS y recuperación de 150 ms. Sin booster el sonido no cambia.
 - [x] **Seguridad:** al conectar o desconectar auriculares, Bluetooth o el coche vuelve al 100 %.
+
+## Adelantar canciones (30/11/2026)
+
+- [x] **Adelantar con la barra:** volvía siempre a 0:00. Las órdenes de Rust a Kotlin llevaban
+  los campos en snake_case (`position_secs`, `gain_db`) porque `rename_all` solo renombra las
+  variantes del enum; Kotlin lee `positionSecs` y recibía 0. Con `rename_all_fields` llegan bien.
+- [x] **Normalización de volumen:** por el mismo fallo la ganancia por canción nunca llegaba al
+  reproductor; ahora se aplica, así que las canciones muy altas suenan algo más bajas.
