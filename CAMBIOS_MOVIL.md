@@ -433,3 +433,10 @@ Detalle y estado de cada tarea en `TAREAS_MOVIL.md`. Resumen de lo aplicado:
   variantes del enum; Kotlin lee `positionSecs` y recibía 0. Con `rename_all_fields` llegan bien.
 - [x] **Normalización de volumen:** por el mismo fallo la ganancia por canción nunca llegaba al
   reproductor; ahora se aplica, así que las canciones muy altas suenan algo más bajas.
+
+## Booster más fuerte (30/11/2026)
+
+- [x] **El 200 % ahora se nota:** el limitador devolvía casi toda la ganancia en canciones ya
+  masterizadas al máximo (+2 dB medidos). Se sustituye por un recorte suave a partir de −3 dBFS:
+  +5,7 dB al 200 % en la misma canción, a cambio de algo de saturación en los picos. Al 100 % el
+  sonido no se toca.
